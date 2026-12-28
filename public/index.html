@@ -224,7 +224,7 @@ const MODES = [
   { id: 'couples',     name: 'Ballerific Couples',     file: 'ballerific-couples', text: 'BALLERIFIC COUPLES' },
   { id: 'babies',      name: 'Baller Babies',          file: 'baller-babies', text: 'BALLER BABIES' },
 ];
-const TAGS = ['NEWS','ENTERTAINMENT','POLITICS','SPORTS','MUSIC','FASHION','LIFESTYLE','RELATIONSHIPS','HEALTH','FOOD','TECH','TRAVEL','PODCAST','BREAKING NEWS'];
+const TAGS = ['NEWS','EVENTS','ENTERTAINMENT','POLITICS','SPORTS','MUSIC','FASHION','LIFESTYLE','RELATIONSHIPS','HEALTH','FOOD','TECH','TRAVEL','PODCAST','BREAKING NEWS'];
 const CTAS = {
   link:       ['Comment LINK',       'COMMENT “LINK” TO READ'],
   podcast:    ['Comment PODCAST',    'COMMENT “PODCAST” TO WATCH'],
@@ -266,7 +266,7 @@ function setMode(m) {
 
 // Reads the post's category from balleralert.com. If it can't, the tag stays NEWS and can be picked by hand.
 async function detectTag(url) {
-  foundTag = 'NEWS';
+  foundTag = /balleralert\.com\/events?\//i.test(url) ? 'EVENTS' : 'NEWS';
   try {
     const slug = new URL(url).pathname.split('/').filter(Boolean).pop();
     const r = await fetch('https://balleralert.com/wp-json/wp/v2/posts?slug=' + encodeURIComponent(slug) + '&_fields=categories');
@@ -332,7 +332,7 @@ async function renderPost(target) {
   // Headline: biggest size that fits, with even lines
   const words = ($('headline-input').value.trim() || 'Headline goes here').toUpperCase().split(/\s+/);
   const ck = $('cta-select').value;
-  const cta = !$('cta-on').checked ? '' : ck === 'custom' ? $('cta-custom').value.trim().toUpperCase() : CTAS[ck][1];
+  const cta = !$('cta-on').checked ? '' : ck === 'custom' ? $('cta-custom').value.trim().toUpperCase() : ck === 'link' && !(m && (m.logo || m.text)) && $('tag-select').value === 'EVENTS' ? 'COMMENT “LINK” FOR DETAILS' : CTAS[ck][1];
   const headBottom = cta ? HEAD_BOTTOM : HEAD_BOTTOM + 44;
   let size = MAX_HEAD, lines;
   for (; ; size -= 2) {
