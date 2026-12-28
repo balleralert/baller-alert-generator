@@ -120,6 +120,12 @@
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .url-row { flex-wrap: wrap; }
   input[type="text"] { min-width: 180px; }
+  .upload-label.big { display: block; text-align: center; background: var(--lime); color: var(--black); border-color: var(--lime); font-size: 18px; padding: 12px 14px; }
+  .upload-label.big:hover { color: var(--black); opacity: .85; }
+  .download-row .upload-label, .download-row .btn-secondary { font-size: 16px; padding: 11px 16px; }
+  textarea { font-size: 16px; }
+  .field-group input[type=text] { width: 100%; min-width: 0; flex: none; font-size: 16px; }
+  .line-switch { margin: 6px 0 18px; font-size: 17px; }
   .hint { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.5; font-family: sans-serif; }
 </style>
 </head>
@@ -143,48 +149,51 @@
   <div class="status" id="fetch-status"></div>
 </div>
 
-<div class="card" id="edit-card" style="display:none">
-  <div class="section-title">Step 2 — Review & Edit</div>
+<div class="card" id="edit-card">
+  <div class="section-title">Step 2 — Edit</div>
   <div class="fields">
     <div class="field-group">
-      <label>Headline</label>
-      <textarea id="headline-input" oninput="updatePreview()" placeholder="Headline will appear here..."></textarea>
+      <label>Photo</label>
+      <div class="img-controls" style="align-items:center">
+        <div class="img-thumb-box" id="img-thumb-box">🖼</div>
+        <div style="flex:1">
+          <label class="upload-label big">Change Photo<input type="file" accept="image/*" style="display:none" onchange="handleImageUpload(this)"></label>
+          <div style="font-size:12px; color:var(--muted); margin-top:8px; font-family:sans-serif" id="img-status-text">No photo yet</div>
+        </div>
+      </div>
     </div>
+    <div class="field-group">
+      <label for="headline-input">Headline (tap to edit)</label>
+      <textarea id="headline-input" oninput="updatePreview()" placeholder="Type or paste your headline"></textarea>
+    </div>
+    <label class="switch line-switch"><input type="checkbox" id="cta-on" checked onchange="showCustom()"><span class="track"></span><span>Show the Comment LINK line</span></label>
     <div class="two">
       <div class="field-group">
         <label for="tag-select">Tag</label>
-        <select id="tag-select" onchange="updatePreview()"></select>
+        <select id="tag-select" onchange="showCustom(true)"></select>
+        <input type="text" id="tag-custom" maxlength="26" placeholder="Type your tag" oninput="updatePreview()" style="display:none">
       </div>
-      <div class="field-group">
+      <div class="field-group" id="cta-box">
         <label for="cta-select">Bottom line</label>
-        <select id="cta-select" onchange="updatePreview()"></select>
+        <select id="cta-select" onchange="showCustom(true)"></select>
+        <input type="text" id="cta-custom" maxlength="44" placeholder="Type your line" oninput="updatePreview()" style="display:none">
       </div>
     </div>
     <div class="field-group">
       <label for="pos-input">Move photo up or down</label>
       <input type="range" id="pos-input" min="0" max="100" value="25" oninput="updatePreview()">
     </div>
-    <div class="field-group">
-      <label>Article Image</label>
-      <div class="img-controls">
-        <div class="img-thumb-box" id="img-thumb-box">🖼</div>
-        <div>
-          <div style="font-size:12px; color:var(--muted); margin-bottom:8px; font-family:sans-serif" id="img-status-text">Loading image...</div>
-          <label class="upload-label">
-            Replace Image
-            <input type="file" accept="image/*" style="display:none" onchange="handleImageUpload(this)">
-          </label>
-          <p class="hint">Image is pulled automatically.<br>Use this only if you want a different photo.</p>
-        </div>
-      </div>
-    </div>
   </div>
 </div>
 
-<div class="preview-section" id="preview-section" style="display:none">
+<div class="preview-section" id="preview-section">
   <div class="preview-label">Step 3 — Preview & Download</div>
   <div id="ig-post">
     <canvas id="preview-canvas" width="1080" height="1350"></canvas>
+  </div>
+  <div class="download-row">
+    <button class="btn-secondary" onclick="editHeadline()">Edit Headline</button>
+    <label class="upload-label">Change Photo<input type="file" accept="image/*" style="display:none" onchange="handleImageUpload(this)"></label>
   </div>
   <div class="download-row">
     <button class="btn-download" onclick="downloadImage(event)">⬇ Download Post</button>
@@ -220,7 +229,6 @@ const CTAS = {
   link:       ['Comment LINK',       'COMMENT “LINK” TO READ'],
   podcast:    ['Comment PODCAST',    'COMMENT “PODCAST” TO WATCH'],
   bio:        ['Link in bio',        'LINK IN BIO'],
-  off:        ['Off',                ''],
 };
 // balleralert.com category numbers, most specific first
 const CATS = [[87181,'POLITICS'],[34,'SPORTS'],[160,'ENTERTAINMENT'],[453,'MUSIC'],[24,'FASHION'],[29,'RELATIONSHIPS'],[87182,'HEALTH'],[87162,'FOOD'],[87039,'TECH'],[87043,'TRAVEL'],[31,'NEWS'],[33,'LIFESTYLE']];
@@ -242,8 +250,8 @@ MODES.forEach(m => {
   l.firstChild.onchange = e => setMode(e.target.checked ? m : null);
   $('toggles').appendChild(l);
 });
-$('tag-select').innerHTML = TAGS.map(t => '<option>' + t + '</option>').join('');
-$('cta-select').innerHTML = Object.keys(CTAS).map(k => '<option value="' + k + '">' + CTAS[k][0] + '</option>').join('');
+$('tag-select').innerHTML = TAGS.map(t => '<option>' + t + '</option>').join('') + '<option value="custom">Type my own</option>';
+$('cta-select').innerHTML = Object.keys(CTAS).map(k => '<option value="' + k + '">' + CTAS[k][0] + '</option>').join('') + '<option value="custom">Type my own</option>';
 
 function setMode(m) {
   const before = activeMode;
@@ -253,7 +261,7 @@ function setMode(m) {
   if ((m && m.cta) || (before && before.cta)) $('cta-select').value = (m && m.cta) || 'link';
   // a franchise logo or name takes the tag's place
   $('tag-select').disabled = !!(m && (m.logo || m.text));
-  renderPost();
+  showCustom();
 }
 
 // Reads the post's category from balleralert.com. If it can't, the tag stays NEWS and can be picked by hand.
@@ -269,7 +277,7 @@ async function detectTag(url) {
     if (!activeMode && ids.includes(78)) setMode(MODES[1]);
   } catch (e) {}
   if (!(activeMode && activeMode.tag)) $('tag-select').value = foundTag;
-  renderPost();
+  showCustom();
 }
 
 async function renderPost(target) {
@@ -310,7 +318,8 @@ async function renderPost(target) {
     ctx.drawImage(m.img, (W - lw) / 2, y, lw, lh); ctx.restore();
     headTop = y + lh + 16;
   } else {
-    const t = m && m.text ? m.text : $('tag-select').value;
+    const pick = $('tag-select').value;
+    const t = m && m.text ? m.text : pick === 'custom' ? ($('tag-custom').value.trim() || 'YOUR TAG').toUpperCase() : pick;
     const red = m && m.red || t === 'BREAKING NEWS';
     ctx.font = '50px "BA Anton"';
     const w = ctx.measureText(t).width + 60;
@@ -322,7 +331,8 @@ async function renderPost(target) {
 
   // Headline: biggest size that fits, with even lines
   const words = ($('headline-input').value.trim() || 'Headline goes here').toUpperCase().split(/\s+/);
-  const cta = CTAS[$('cta-select').value][1];
+  const ck = $('cta-select').value;
+  const cta = !$('cta-on').checked ? '' : ck === 'custom' ? $('cta-custom').value.trim().toUpperCase() : CTAS[ck][1];
   const headBottom = cta ? HEAD_BOTTOM : HEAD_BOTTOM + 44;
   let size = MAX_HEAD, lines;
   for (; ; size -= 2) {
@@ -335,7 +345,7 @@ async function renderPost(target) {
   lines.forEach((l, i) => middle(ctx, l, W / 2, mid + (i - (lines.length - 1) / 2) * lh, size, MAX_W));
 
   // Bottom line and website
-  if (cta) { ctx.font = '44px "BA Anton"'; ctx.fillStyle = YELLOW; middle(ctx, cta, W / 2, 1262, 44); }
+  if (cta) { ctx.font = '44px "BA Anton"'; ctx.fillStyle = YELLOW; middle(ctx, cta, W / 2, 1262, 44, MAX_W); }
   ctx.font = '700 27px "BA Mont"'; ctx.fillStyle = '#fff';
   ctx.fillText('balleralert.com', W / 2, 1320);
   return canvas;
@@ -426,13 +436,30 @@ function handleImageUpload(input) {
   const reader = new FileReader();
   reader.onload = e => {
     setImage(e.target.result);
-    document.getElementById('img-status-text').textContent = input.files[0].name + ' ✓';
-    showEditAndPreview();
+    document.getElementById('img-status-text').textContent = 'Your photo ✓';
+    input.value = '';
   };
   reader.readAsDataURL(input.files[0]);
 }
 
 function updatePreview() { renderPost(); }
+
+function showCustom(focus) {
+  ['tag', 'cta'].forEach(k => {
+    const on = $(k + '-select').value === 'custom' && !$(k + '-select').disabled, box = $(k + '-custom');
+    const was = box.style.display !== 'none';
+    box.style.display = on ? 'block' : 'none';
+    if (on && !was && focus) box.focus();
+  });
+  $('cta-box').style.visibility = $('cta-on').checked ? 'visible' : 'hidden';
+  renderPost();
+}
+
+function editHeadline() {
+  const h = $('headline-input');
+  h.scrollIntoView({ block: 'center' });
+  h.focus();
+}
 
 function showEditAndPreview() {
   document.getElementById('edit-card').style.display = 'block';
@@ -478,12 +505,11 @@ function setStatus(type, msg) {
 function resetAll() {
   document.getElementById('url-input').value = '';
   document.getElementById('fetch-status').className = 'status';
-  document.getElementById('edit-card').style.display = 'none';
-  document.getElementById('preview-section').style.display = 'none';
   document.getElementById('headline-input').value = '';
   bgImg.removeAttribute('src');
   document.getElementById('img-thumb-box').innerHTML = '🖼';
-  document.getElementById('img-status-text').textContent = 'Loading image...';
+  document.getElementById('img-status-text').textContent = 'No photo yet';
+  document.getElementById('tag-select').value = 'NEWS'; document.getElementById('cta-select').value = 'link'; document.getElementById('cta-on').checked = true; showCustom();
   document.getElementById('pos-input').value = 25;
   setMode(null);
 }
